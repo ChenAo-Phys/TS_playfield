@@ -75,7 +75,7 @@ export function usePromptMapProps(): PromptMapProps {
   const lastPrompt = usePromptUi("lastPrompt");
   const stagedRegion = actions.staged?.kind === "region" ? (actions.staged.id as RegionSlot) : null;
   // While your own placement animates, the frozen rings stay live: a quick second tap on one is queued for the
-  // next point (usePromptActions) instead of falling through to the tooltip / double-tap zoom.
+  // next point (usePromptActions) instead of falling through to the tooltip.
   const queueable = !!shown?.busy && shown.actor === human && !!targets && !!lastPrompt && QUEUE_KINDS.has(lastPrompt.kind)
     && (!prompt || prompt.promptId === lastPrompt.promptId);
   return {

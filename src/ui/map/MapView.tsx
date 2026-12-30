@@ -98,15 +98,6 @@ export const MapView = forwardRef<MapHandle, MapViewProps>(function MapView(prop
       setSettled(n => n + 1);
       propsRef.current.onCamera?.({ ...v, scale });
     },
-    // A tap on what the prompt offers is a click, never half of a double-tap zoom.
-    isTarget: target => {
-      const p = propsRef.current;
-      if (!p.interactive) return false;
-      const id = idFrom(target);
-      if (id !== null) return p.targets?.ids.has(id) ?? false;
-      const slot = plateFrom(target);
-      return slot !== null && (p.regionTargets?.has(slot) ?? false);
-    },
   });
   const cameraRef = useRef(camera);
   cameraRef.current = camera;

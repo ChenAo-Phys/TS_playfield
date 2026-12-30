@@ -36,33 +36,10 @@ export interface ZoomLimits {
 export const EDGE_SLACK = 30;
 /** Padding around framed countries (ui-spec §15.1 `frame`). */
 export const FRAME_PAD = 80;
-/** Wheel zoom per notch, double-click/tap zoom (ui-spec §4.7). */
+/** Wheel zoom per notch (ui-spec §4.7). */
 export const WHEEL_STEP = 1.15;
-export const DOUBLE_ZOOM = 2;
 /** Smallest comfortable touch scale when framing targets on compact (box ≥ 75 × 48 px). */
 export const COMPACT_TOUCH_SCALE = 0.85;
-/** Touch double-tap: the second tap within this long (ms) and this near (px) of the first. */
-export const DOUBLE_TAP_MS = 300;
-export const DOUBLE_TAP_PX = 30;
-
-/** A touch tap on the map: when (ms) and where (px in the map's box). */
-export interface Tap {
-  t: number;
-  x: number;
-  y: number;
-}
-
-/**
- * Touch double-tap (ui-spec §3.3 "double-tap zooms 2×"): whether this tap zooms, and the tap a next one
- * pairs with. A tap on an active target (a box or region plate the prompt offers) is always a click: it
- * never zooms and never starts a double-tap, so two quick taps on a target place two points.
- */
-export function nextTap(last: Tap | null, tap: Tap, onTarget: boolean): { zoom: boolean; last: Tap | null } {
-  if (onTarget) return { zoom: false, last: null };
-  if (last && tap.t - last.t < DOUBLE_TAP_MS && Math.hypot(last.x - tap.x, last.y - tap.y) < DOUBLE_TAP_PX) return { zoom: true, last: null };
-  return { zoom: false, last: tap };
-}
-
 export function viewport(width: number, height: number, insets: MapInsets = {}, overlap = 0): Viewport {
   return {
     width: Math.max(1, width),

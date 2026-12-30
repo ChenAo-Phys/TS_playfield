@@ -1,6 +1,7 @@
 /**
  * The map camera (ui-spec §4.7): fit, wheel zoom around the cursor, drag pan with a 6 px slop,
- * pinch, double-click / double-tap zoom, animated framing. The view is written straight to the
+ * pinch, animated framing. A double-click or double-tap does not zoom (owner's call): two quick
+ * clicks are two clicks. The view is written straight to the
  * SVG's viewBox attribute (no React render per frame); React only sees the settled scale, which
  * drives the detail level.
  */
@@ -8,13 +9,11 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import type { LayoutKind } from "../theme";
 import {
   clampView,
-  DOUBLE_ZOOM,
   easeInOut,
   frameRect,
   homeView,
   lerpView,
   limitsFor,
-  nextTap,
   panBy,
   scaleOf,
   toMap,
@@ -22,7 +21,6 @@ import {
   visibleRect,
   WHEEL_STEP,
   zoomAround,
-  type Tap,
   type View,
   type Viewport,
 } from "./camera";
@@ -46,11 +44,6 @@ export interface CameraOptions {
   /** Initial framing for compact layouts (desktop/tablet start at fit). */
   initialRect?: Rect;
   onSettle?(view: View, scale: number): void;
-  /**
-   * Whether a press on this element is on an active target (a box or plate the prompt offers): a tap
-   * there is always a click, never half of a double-tap zoom.
-   */
-  isTarget?(target: EventTarget | null): boolean;
 }
 
 export interface Camera {
@@ -98,14 +91,9 @@ export function useCamera(o: CameraOptions): Camera {
     | { kind: "pinch"; dist: number; mx: number; my: number; view: View }
     | null
   >(null);
-  const lastTap = useRef<Tap | null>(null);
-  /** The pointer type of the last press: a `dblclick` that touch taps synthesise is not a mouse double-click. */
-  const lastDownType = useRef("mouse");
   const settleTimer = useRef<number | undefined>(undefined);
   const onSettleRef = useRef(o.onSettle);
   onSettleRef.current = o.onSettle;
-  const isTargetRef = useRef(o.isTarget);
-  isTargetRef.current = o.isTarget;
   const layoutRef = useRef(layout);
   layoutRef.current = layout;
 
@@ -222,7 +210,6 @@ export function useCamera(o: CameraOptions): Camera {
       settleTimer.current = window.setTimeout(settle, 140);
     };
     const onDown = (e: PointerEvent) => {
-      lastDownType.current = e.pointerType;
       if (e.pointerType === "mouse" && e.button !== 0) return;
       stopAnim();
       const p = local(e);
@@ -279,43 +266,19 @@ export function useCamera(o: CameraOptions): Camera {
       }
       if (pointers.current.size > 0) return;
       gesture.current = null;
-      if (g && (g.kind === "pinch" || g.moved)) { settle(); return; }
-      // A tap: touch double-tap zooms 2× (mouse uses dblclick), except on an active target, where every
-      // tap is a click (two quick taps place two points).
-      if (ptr.type === "touch" && e.type === "pointerup") {
-        const now = performance.now();
-        const tap = nextTap(lastTap.current, { t: now, x: ptr.x, y: ptr.y }, isTargetRef.current?.(e.target) ?? false);
-        lastTap.current = tap.last;
-        if (tap.zoom) {
-          dragged.current = true; // swallow the click of the second tap
-          manualAt.current = now;
-          touched.current = true;
-          void go(zoomAround(viewRef.current, vpRef.current, limits(), DOUBLE_ZOOM, ptr.x, ptr.y), { animate: true });
-        }
-      }
-    };
-    const onDbl = (e: MouseEvent) => {
-      // Touch zooms on its own double-tap (onUp); the browser's dblclick after two taps is not one. A
-      // double-click on an active target is two clicks (two points), not a zoom.
-      if (lastDownType.current === "touch" || isTargetRef.current?.(e.target)) return;
-      const p = local(e);
-      manualAt.current = performance.now();
-      touched.current = true;
-      void go(zoomAround(viewRef.current, vpRef.current, limits(), e.shiftKey ? 1 / DOUBLE_ZOOM : DOUBLE_ZOOM, p.x, p.y), { animate: true });
+      if (g && (g.kind === "pinch" || g.moved)) settle();
     };
     svg.addEventListener("wheel", onWheel, { passive: false });
     svg.addEventListener("pointerdown", onDown);
     svg.addEventListener("pointermove", onMove);
     svg.addEventListener("pointerup", onUp);
     svg.addEventListener("pointercancel", onUp);
-    svg.addEventListener("dblclick", onDbl);
     return () => {
       svg.removeEventListener("wheel", onWheel);
       svg.removeEventListener("pointerdown", onDown);
       svg.removeEventListener("pointermove", onMove);
       svg.removeEventListener("pointerup", onUp);
       svg.removeEventListener("pointercancel", onUp);
-      svg.removeEventListener("dblclick", onDbl);
       window.clearTimeout(settleTimer.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

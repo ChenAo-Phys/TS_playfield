@@ -19,7 +19,6 @@ import {
   visibleRect,
   zoomAround,
   easeInOut,
-  nextTap,
 } from "../../src/ui/map/camera";
 import { boundsOf, COUNTRY_LAYOUT, containsRect, MAP_H, MAP_W } from "../../src/ui/map/layout";
 import { fitScale } from "../../src/ui/theme";
@@ -134,27 +133,5 @@ describe("framing", () => {
     expect(easeInOut(0)).toBe(0);
     expect(easeInOut(1)).toBe(1);
     near(easeInOut(0.5), 0.5, 1e-3);
-  });
-});
-
-describe("touch double-tap (ui-spec §3.3, QA Q-017)", () => {
-  it("two quick taps near each other off the targets zoom; slow or far ones do not", () => {
-    const first = nextTap(null, { t: 1000, x: 200, y: 300 }, false);
-    expect(first).toEqual({ zoom: false, last: { t: 1000, x: 200, y: 300 } });
-    expect(nextTap(first.last, { t: 1180, x: 204, y: 302 }, false)).toEqual({ zoom: true, last: null });
-    expect(nextTap(first.last, { t: 1450, x: 200, y: 300 }, false).zoom).toBe(false);
-    expect(nextTap(first.last, { t: 1100, x: 260, y: 300 }, false).zoom).toBe(false);
-  });
-
-  it("a tap on an active target is always a click: it neither zooms nor starts a double-tap", () => {
-    // Two taps 180 ms apart on a ringed box: two clicks (two points), the camera stays.
-    const a = nextTap(null, { t: 1000, x: 200, y: 300 }, true);
-    expect(a).toEqual({ zoom: false, last: null });
-    expect(nextTap(a.last, { t: 1180, x: 200, y: 300 }, true)).toEqual({ zoom: false, last: null });
-    // The sea, then quickly a target: still a click.
-    const sea = nextTap(null, { t: 2000, x: 200, y: 300 }, false);
-    expect(nextTap(sea.last, { t: 2150, x: 205, y: 300 }, true).zoom).toBe(false);
-    // A target, then quickly the sea: one tap, no zoom yet.
-    expect(nextTap(a.last, { t: 1150, x: 200, y: 300 }, false)).toEqual({ zoom: false, last: { t: 1150, x: 200, y: 300 } });
   });
 });

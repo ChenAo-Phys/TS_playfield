@@ -7,6 +7,10 @@
 
 html, body, #root { height: 100%; margin: 0; }
 
+/* No double-tap zoom anywhere (owner's call); panning and pinch zoom stay. Elements that set their own
+   touch-action (the map, sheet grabs) keep it. */
+* { touch-action: manipulation; }
+
 body {
   background: var(--ts-bg-app);
   color: var(--ts-text-1);

@@ -280,7 +280,7 @@ As desktop, with:
   tap's own framing (also through orders-sheet resizes), and a pan, zoom or follow-camera move hands it back to the camera; a tall
   portrait view is judged by the region area centred nearest the view's centre (Q-047). On touch screens each chip has a 44 px
   tall hit area (the bar's box is 8 px taller than the 36 px it paints, transparent over the map; Q-048).
-* **Map:** pan with one finger, pinch, double-tap zooms 2×, and +/−/⤢ buttons (40×40, bottom-right, 26 px above the sheet).
+* **Map:** pan with one finger, pinch (no double-tap zoom: owner's call, 2026-12), and +/−/⤢ buttons (40×40, bottom-right, 26 px above the sheet).
   The buttons are required: pinch is a multipoint gesture (WCAG 2.5.1). `touch-action: none` on the SVG only.
 * **Ticker:** a paper strip at the top of the map, typewriter 11.5 px, with the AI's side glyph and a left border in `--ts-ai`. It shows the
   AI's last completed play in one line (from the last `LogEntry` with `side === ai`). Tap → log sheet. It auto-hides after 6 s and
@@ -492,7 +492,7 @@ Recompute the level only at the end of a zoom gesture, not on every wheel tick.
 ### 4.7 Camera
 
 * Desktop/tablet: starts at **fit** (`fitScale`). Wheel zooms 1.15× per notch around the cursor, range [fit, fit × 4]. Drag pans
-  (6 px slop, so a click still clicks). Double-click zooms 2×. Keys `+` `−` `0`. Buttons [+][−][⤢] at the top right of the table
+  (6 px slop, so a click still clicks). Double-click does not zoom (owner's call, 2026-12). Keys `+` `−` `0`. Buttons [+][−][⤢] at the top right of the table
   (30×30, 4 px gap). Transitions animate the viewBox over 350 ms `--ts-ease-in-out`. Reduced motion cuts.
 * Desktop **Follow action** (setting, default off): when zoomed in, frame off-screen targets when a prompt opens, and pan to
   off-screen countries before AI beats.
@@ -505,9 +505,9 @@ Recompute the level only at the end of a zoom gesture, not on every wheel tick.
 * Hit areas: the box rect. On touch, it is padded by 6 u on each side (≥ 48 px at s ≥ 0.85).
 * **As built:** a programmatic `frame()` (follow camera, theatre chips, region keys) marks the view as chosen, so it keeps its
   centre and scale across container resizes, like a manual pan/zoom (the compact orders sheet changes height with every prompt).
-* **As built (Q-017):** double-tap / double-click zooms 2× only **off the active targets**: a tap or click on a box or plate the
-  prompt offers is always a click and never starts a double-tap (`nextTap()` in `camera.ts`, `useCamera({ isTarget })`), so two
-  quick taps on a ringed box place two points; the browser's `dblclick` after two touch taps never zooms. The camera keys
+* **As built (2026-12, replaces Q-017):** neither a double-click nor a double-tap zooms the map, so two quick clicks or taps are
+  always two clicks; the browser's own double-tap page zoom is off too (`touch-action: manipulation` on every element in
+  `base.css`; pinch zoom stays). The camera keys
   `+ = − _ 0` work anywhere on the game screen (not in text inputs; a focused map box handles them first; Q-054).
 
 ### 4.8 Map tooltip host
