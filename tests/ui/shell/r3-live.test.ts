@@ -47,8 +47,8 @@ describe("the start screen after a game (L-1)", () => {
   it("mounted again with the AI loaded (no load progress to see), it reads Ready, not a stalled 10 MB download", () => {
     // First visit: the download shows.
     const first = mount({ status: "menu", load: { stage: "model-download", fraction: 0.62 } });
-    expect(text(first)).toContain("3.6 / 5.8 MB");
-    expect(text(first)).toContain("The first visit downloads about 10 MB");
+    expect(text(first)).toContain("16.2 / 26.1 MB");
+    expect(text(first)).toContain("The first visit downloads about 30 MB");
     // Loaded: Ready.
     const ready = mount({ status: "menu", aiReady: true });
     expect(bar(ready)).toBe("100");

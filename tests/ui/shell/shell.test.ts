@@ -134,7 +134,7 @@ describe("pure helpers", () => {
 
   it("plays the leaderboard #1 search unless the dev-only ?ai=policy switch is on", () => {
     expect(pageAiConfig()).toBe(AI_CONFIG); // no location in Node, and tests are not a dev page
-    expect(AI_CONFIG.search).toMatch(/belief2048/);
+    expect(AI_CONFIG.search).toMatch(/^rollout:4:64:4:z2:earlier:own:keyedev:aligned:box4:race16$/);
   });
 });
 
@@ -231,7 +231,7 @@ describe("start screen", () => {
   it("shows the three side dossiers, the rule chips, the boot line and the fine print", () => {
     const html = inRoot(stubController({ status: "menu", load: { stage: "model-download", fraction: 0.62 } }), h(StartScreen, startProps));
     const t = text(html);
-    for (const s of ["United States", "Toss a coin", "Soviet Union", "US bid +2", "Tournament rule", "Linking with DeepStruggle", "3.6 / 5.8 MB", "Credits & licenses"]) {
+    for (const s of ["United States", "Toss a coin", "Soviet Union", "US bid +2", "Tournament rule", "Linking with DeepStruggle", "16.2 / 26.1 MB", "Credits & licenses"]) {
       expect(t).toContain(s);
     }
     expect(html).toContain('href="https://www.gmtgames.com/living_rules/TS_Rules_Deluxe.pdf"');

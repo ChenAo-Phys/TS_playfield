@@ -68,7 +68,7 @@
     "ai-worker": "正在启动 AI……",
     "percent": "{{percent}}%",
     "megabytes": "{{done}} / {{total}} MB",
-    "firstTime": "首次访问约需下载 10 MB（其中 AI 模型 {{mb}} MB），之后由浏览器缓存。"
+    "firstTime": "首次访问约需下载 30 MB（其中 AI 模型 {{mb}} MB），之后由浏览器缓存。"
   },
   "game": {
     "menu": "菜单",

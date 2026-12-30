@@ -2,26 +2,28 @@
  * The AI's fixed configuration: one network, one search, full strength (CLAUDE.md: "the single
  * highest-rated model and weights on the leaderboard"; docs/ARCHITECTURE.md "AI").
  *
- * Network  E8.1-A8-R132-S45@11160M+(S45,46,47)@11520..11600M ("B6 soup"), DeepStruggle (MIT), the
- *          network of leaderboard #1 and #2 (E8, both scales). Self-hosted in public/models/ (fetched by
+ * Network  E9-A53-R219-S45@32000M+(S45,46,47)@32400..32800M (the "wide" A53 run's seed soup: per-side
+ *          networks, 512 / 960 wide), DeepStruggle (MIT). Self-hosted in public/models/ (fetched by
  *          scripts/fetch-model.sh) with Hugging Face at a pinned commit as the fallback. Either way the
- *          bytes must hash to MODEL_SHA256 or they are refused.
- * Search   leaderboard #1: the rollout root with the policy-likelihood belief over the opponent's hand.
+ *          bytes must hash to MODEL_SHA256 or they are refused. It reads obs_features 112652 (headline_reveal,
+ *          opp_event_gated, uncapped_deficit, honest_context, relative_effects, own_known, coup_loss_slot), which
+ *          needs the E9 engine (vendor/DeepStruggle at ea99e1f or later).
+ * Search   the network's leaderboard rollout player, the raced 64-world rollout root with keyedev chance.
  */
 import type { AiConfig } from "../game/contract";
 
 /** What the network is called on the leaderboard and in its ONNX metadata (ts.label). */
-export const MODEL_LABEL = "E8.1-A8-R132-S45@11160M+(S45,46,47)@11520..11600M";
+export const MODEL_LABEL = "E9-A53-R219-S45@32000M+(S45,46,47)@32400..32800M";
 /** The served file name in public/models/ (URL-safe; scripts/fetch-model.sh writes it). */
-export const MODEL_FILE = "ds-e8.1-b6soup-70b117b5.onnx";
-export const MODEL_SHA256 = "70b117b5290c3d7671cbb3645719e1b3cbd91ced173eac747b7967f1330ff09e";
+export const MODEL_FILE = "ds-e9-a53-r219-soup-181c90ae.onnx";
+export const MODEL_SHA256 = "181c90ae611134f07702f2e1135983dadd934fbb4942b190b3201b6d00734518";
 /** Exact size of the file, used for download progress when the server sends no Content-Length. */
-export const MODEL_BYTES = 5_797_418;
+export const MODEL_BYTES = 26_050_941;
 
 export const MODEL_HF_REPO = "mihaild/deepstruggle";
 /** A commit, not `main`: a branch on Hugging Face moves. */
-export const MODEL_HF_REVISION = "78708c9d002f0a8b3a089ec4620b95b650ef7d63";
-export const MODEL_HF_PATH = "_models/E8.1-A8-R132-S45@11160M+(S45,46,47)@11520..11600M.onnx";
+export const MODEL_HF_REVISION = "47f1d1ef1d8b1bb7ad085ed295d559352ccf4686";
+export const MODEL_HF_PATH = "_models/E9-A53-R219-S45@32000M+(S45,46,47)@32400..32800M.onnx";
 
 /** Port of DS hf_catalog.ts `hfFileUrl`: each path segment URL-encoded. */
 export function hfFileUrl(repo: string, revision: string, path: string): string {
@@ -34,21 +36,12 @@ export const MODEL_URL = `${import.meta.env.BASE_URL}models/${MODEL_FILE}`;
 export const MODEL_HF_URL = hfFileUrl(MODEL_HF_REPO, MODEL_HF_REVISION, MODEL_HF_PATH);
 
 /**
- * Leaderboard #1 (E8, Playdek scale 1821 ± 72; anchor 1774 ± 9): the B6 soup with
- * rollout(k=4, worlds=64, horizon=4, rule=z2, stop=earlier, leaf=own, chance=keyed, belief=2048,
- * aligned, box4, race=16). Every AI decision (each influence point, each event choice) with two or
- * more legal moves is one such search. Costs, measured in Node on one desktop core: median ~0.4 s,
- * p90 ~5 s, max ~11 s per decision, the spikes when the belief must weigh many opponent decisions.
+ * Leaderboard #1 of the E9 epoch (2026-12-29; anchor scale 1771 ± 6, Playdek estimate 1894 ± 84): the network
+ * above with rollout(k=4, worlds=64, horizon=4, rule=z2, stop=earlier, leaf=own, chance=keyedev, aligned, box4,
+ * race=16), the same search as DeepStruggle's site levels. No belief over the opponent's hand: the leaderboard
+ * has no belief player for this network. Every AI decision with two or more legal moves is one such search.
  */
-export const SEARCH = "rollout:4:64:4:z2:earlier:own:keyed:aligned:box4:belief2048:race16";
-
-/**
- * Leaderboard #2 and Hugging Face's / DeepStruggle's site default: the same network and search
- * without the belief (Playdek 1794 ± 67; anchor 1735 ± 5), about a third of the thinking time
- * (median ~0.27 s, max ~1.2 s). NOT used: kept as the documented fallback should real devices prove
- * too slow for SEARCH (an owner decision; docs/notes/ai-pipeline.md §1.4, §12).
- */
-export const SEARCH_NO_BELIEF = "rollout:4:64:4:z2:earlier:own:keyed:aligned:box4:race16";
+export const SEARCH = "rollout:4:64:4:z2:earlier:own:keyedev:aligned:box4:race16";
 
 /**
  * Every AI decision takes at least this long, so a fast answer (a near-forced choice, a reused

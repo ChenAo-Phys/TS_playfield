@@ -1,6 +1,6 @@
 /**
  * The start screen's boot line (ui-spec §11.1): "> LINKING WITH DEEPSTRUGGLE · RULES ENGINE ✓ · AI MODEL
- * 3.6 / 5.8 MB · VERIFY · START AI", typewriter phosphor over a 3 px bar, driven by `vm.load`. On an
+ * 16.2 / 26.1 MB · VERIFY · START AI", typewriter phosphor over a 3 px bar, driven by `vm.load`. On an
  * error it turns alert orange with the message, a Retry button and a disclosure with the raw error.
  */
 import type { LoadProgress, ViewModel } from "../../game/contract";

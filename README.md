@@ -83,7 +83,7 @@ More: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) (how the code is organised)
 - **DeepStruggle** by Mikhail Dektyarev ([mihaild](https://github.com/mihaild)):
   https://github.com/mihaild/DeepStruggle, MIT licence. Its rules engine, AI search, parts of its web client
   and its Chinese translations are used here. Ported files keep an MIT header.
-- **The AI network** (`E8.1-A8-R132-S45@11160M+(S45,46,47)@11520..11600M`, leaderboard #1):
+- **The AI network** (`E9-A53-R219-S45@32000M+(S45,46,47)@32400..32800M`, leaderboard #1):
   https://huggingface.co/mihaild/deepstruggle, MIT licence, self-hosted in `public/models/`.
 - **onnxruntime-web**, **React**, **i18next** and the **Emscripten** runtime: MIT licence.
 - **Fonts:** Big Shoulders Stencil Display, Barlow Condensed and Courier Prime, under the SIL Open Font

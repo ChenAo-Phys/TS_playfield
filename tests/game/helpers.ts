@@ -6,7 +6,7 @@
 import { WasmEngine } from "../../src/engine/wasm_engine";
 import type { GameState } from "../../src/engine/types";
 import type { AiInfo, AiMove, AiPlayer, Frame, GameEvent, LogEntry, Prompt, PublicState, Side, ViewModel } from "../../src/game/contract";
-import { TsGameController, type ControllerDeps } from "../../src/game/controller";
+import { TsGameController, headlineSlots, type ControllerDeps } from "../../src/game/controller";
 import { MemoryStorage } from "../../src/game/persistence";
 import { cardsIn } from "../../src/game/log";
 import { aiHeadlineFaceDown, secretCards } from "../../src/game/view";
@@ -50,7 +50,7 @@ export class StubAi implements AiPlayer {
 
   async init(): Promise<AiInfo> {
     if (!this.engine) this.engine = await loadEngine();
-    return { modelSha256: "stub-sha", search: "stub", obsFeatures: 12, engineFingerprint: this.engine.fingerprint };
+    return { modelSha256: "stub-sha", search: "stub", obsFeatures: 112652, engineFingerprint: this.engine.fingerprint };
   }
 
   async choose(req: { state: Uint8Array; seed: number; moves: readonly AiMove[] }): Promise<{ idx: number; ms: number }> {
@@ -405,6 +405,9 @@ export async function drive(h: Harness, opts: DriveOptions): Promise<GameRecord>
   // to the discard pile without a card-played, and the log says so (prompt:log.headlineCancelled).
   let headlinesOwed = 0;
   let revealed: { us: number; ussr: number } | null = null;
+  // The last raw state still holding the headline slots: the E9 engine clears them once both headlines resolve
+  // (audit E-7), and the controller's headlineSlots reads them from there.
+  let slotSrc: GameState | null = null;
   let cancelledHeadlines = 0;
 
   // Frame.playId: a play starts at a card choice's answer, a headline starting to resolve, or a
@@ -475,13 +478,15 @@ export async function drive(h: Harness, opts: DriveOptions): Promise<GameRecord>
     }
     if (st.aiHandCount !== (raw.hands[ai]?.length ?? 0)) rec.problems.push(`frame ${f.seq}: aiHandCount ${st.aiHandCount} != ${raw.hands[ai]?.length}`);
     if (st.aiHandCount !== st.hands[ai].length + (st.hidden_cards?.[ai] ?? 0)) rec.problems.push(`frame ${f.seq}: aiHandCount inconsistent`);
+    if ((raw.headline_stage ?? 0) < 3 || raw.headline_first_card) slotSrc = raw;
+    const slots = headlineSlots(raw, slotSrc ?? raw);
     for (const e of f.events) {
       if (e.t === "headline-reveal") {
         headlinesOwed = 2;
         revealed = { us: e.us, ussr: e.ussr };
       } else if (e.t === "card-played" && e.how === "headline") {
         headlinesOwed--;
-        if (revealed && e.card === revealed.ussr && (revealed.us === 103 || raw.headline_second_card === 0 && raw.headline_first_card !== e.card)) {
+        if (revealed && e.card === revealed.ussr && (revealed.us === 103 || slots.second === 0 && slots.first !== e.card)) {
           rec.problems.push(`frame ${f.seq}: the USSR headline ${e.card} announced as played although Defectors cancelled it`);
         }
       } else if (e.t === "card-moved" && revealed && headlinesOwed > 0 && e.card === revealed.ussr && e.to === "DISCARD_PILE"

@@ -1,15 +1,18 @@
 /**
  * The AI player end to end in Node (inline mode): the engine and the model from public/, a random
- * "human", the controller's loop (tests/ai/helpers.ts TestGame). Full-strength search (belief).
+ * "human", the controller's loop (tests/ai/helpers.ts TestGame). Full-strength search; the belief protocol (which the
+ * shipped search does not use) is exercised with the same search plus a belief.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createAiPlayer, isAbortError, type AiPlayerHandle } from "../../src/ai";
-import { MODEL_SHA256, SEARCH, SEARCH_NO_BELIEF } from "../../src/ai/config";
+import { MODEL_SHA256, SEARCH } from "../../src/ai/config";
 import type { WasmEngine } from "../../src/engine/wasm_engine";
 import type { AiConfig } from "../../src/game/contract";
 import { PUBLIC_URL, TestGame, legalIndices, loadEngine, readModelBytes, rng, searchSeed } from "./helpers";
 
 const USSR = -1, US = 1;
+/** SEARCH with the policy-likelihood belief over the opponent's hand: what the belief tests play. */
+const BELIEF_SEARCH = SEARCH.replace(":race", ":belief2048:race");
 
 function player(search = SEARCH, minDelayMs = 0): AiPlayerHandle {
   const config: AiConfig = { modelUrl: "unused", modelSha256: MODEL_SHA256, search, minDelayMs };
@@ -50,7 +53,7 @@ describe("AiPlayer (inline, full strength)", () => {
   it("init reports the model and the engine it plays with", async () => {
     const ai = track(player());
     const info = await ai.init();
-    expect(info).toEqual({ modelSha256: MODEL_SHA256, search: SEARCH, obsFeatures: 12, engineFingerprint: E.fingerprint });
+    expect(info).toEqual({ modelSha256: MODEL_SHA256, search: SEARCH, obsFeatures: 112652, engineFingerprint: E.fingerprint });
     expect(ai.mode).toBe("inline");
     expect(await ai.init()).toBe(info); // idempotent
   });
@@ -65,7 +68,7 @@ describe("AiPlayer (inline, full strength)", () => {
   });
 
   it("seats an unseated state before deciding (AI = model features, other = person rules)", async () => {
-    const ai = track(player(SEARCH_NO_BELIEF));
+    const ai = track(player(SEARCH));
     E.newGame(5); // seats are 0/0 after newGame
     const c = await ai.choose({ state: E.snapshot(), seed: 1, moves: [] });
     expect(c.decision.reseated).toBe(true);
@@ -80,7 +83,7 @@ describe("AiPlayer (inline, full strength)", () => {
     const a = track(player()), b = track(player());
     const g = new TestGame(E, USSR, 21);
     const human = rng(99);
-    let checked = 0, withBelief = 0;
+    let checked = 0;
     for (let i = 0; i < 10 && g.advanceToAiChoice(human); i++) {
       const req = { state: E.snapshot(), seed: searchSeed(g.stepIndex), moves: g.moves };
       const ca = await a.choose(req);
@@ -88,16 +91,14 @@ describe("AiPlayer (inline, full strength)", () => {
       expect(cb.idx).toBe(ca.idx);
       expect(cb.decision.q).toEqual(ca.decision.q);
       expect(cb.decision.rows).toBe(ca.decision.rows);
-      if (ca.decision.beliefRows > 0) withBelief++;
       checked++;
       g.apply(ca.idx, true);
     }
     expect(checked).toBeGreaterThanOrEqual(8);
-    expect(withBelief).toBeGreaterThan(0);
   });
 
   it("replays the belief after an undo and then answers as a fresh player would", async () => {
-    const ai = track(player());
+    const ai = track(player(BELIEF_SEARCH));
     const g = new TestGame(E, USSR, 31);
     const human = rng(7);
     let replayChecked = false;
@@ -128,7 +129,7 @@ describe("AiPlayer (inline, full strength)", () => {
       // Not an extension of what it saw: reset, and the whole game replayed into the tracker.
       expect(replayed.decision.beliefObserved + replayed.decision.beliefRefused).toBe(g.moves.length);
       expect(replayed.decision.beliefRefused).toBe(0);
-      const fresh = await track(player()).choose(req);
+      const fresh = await track(player(BELIEF_SEARCH)).choose(req);
       expect(replayed.idx).toBe(fresh.idx);
       expect(replayed.decision.q).toEqual(fresh.decision.q);
       if (replayed.decision.source === "search" && round >= 6) replayChecked = true;
@@ -138,7 +139,7 @@ describe("AiPlayer (inline, full strength)", () => {
   });
 
   it("cancel aborts a running search; the next call starts over and replays the game", async () => {
-    const ai = track(player());
+    const ai = track(player(BELIEF_SEARCH));
     const g = new TestGame(E, USSR, 41);
     const human = rng(3);
     for (let i = 0; i < 3; i++) {
@@ -159,7 +160,7 @@ describe("AiPlayer (inline, full strength)", () => {
     await expect(pending).rejects.toSatisfy(isAbortError);
     const again = await ai.choose(req);
     expect(again.decision.beliefObserved).toBe(g.moves.length);
-    const fresh = await track(player()).choose(req);
+    const fresh = await track(player(BELIEF_SEARCH)).choose(req);
     expect(again.idx).toBe(fresh.idx);
   });
 

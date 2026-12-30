@@ -132,6 +132,9 @@ export interface GameState {
   headline_ussr_card: number;
   /** Once both headlines are in: the card that resolves first and the one second (0 before). */
   headline_first_card?: number;
+  /** The side whose headline resolves first ("US" / "USSR" / "NONE"): kept after the headline, when E9 clears the
+   *  card slots (audit E-7). */
+  headline_first_owner?: string;
   headline_second_card?: number;
   /** 0 while choosing, 1 resolving the first headline, 2 the second. */
   headline_stage?: number;

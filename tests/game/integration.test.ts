@@ -30,7 +30,7 @@ describe("controller + real AI", () => {
       expect(rec.problems).toEqual([]);
       const vm = h.ctrl.getSnapshot();
       expect(vm.status).toBe("over");
-      expect(ai.info?.obsFeatures).toBe(12);
+      expect(ai.info?.obsFeatures).toBe(112652);
       expect(ai.recentSearchMs().length).toBeGreaterThanOrEqual(0);
       console.log(`${side}: ${rec.steps} steps, ${rec.prompts} prompts, ending ${JSON.stringify(vm.ending)}`);
     }

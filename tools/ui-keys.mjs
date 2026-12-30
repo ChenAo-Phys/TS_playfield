@@ -425,8 +425,8 @@ export const UI_KEYS = {
     // QA Q-013: a first visit downloads the model and onnxruntime's WebAssembly (~3.7 MB compressed) plus the app:
     // ~10 MB in all, not just the model's {{mb}}.
     firstTime: [
-      "The first visit downloads about 10 MB (the AI model is {{mb}} MB of it); your browser keeps it for next time.",
-      "首次访问约需下载 10 MB（其中 AI 模型 {{mb}} MB），之后由浏览器缓存。",
+      "The first visit downloads about 30 MB (the AI model is {{mb}} MB of it); your browser keeps it for next time.",
+      "首次访问约需下载 30 MB（其中 AI 模型 {{mb}} MB），之后由浏览器缓存。",
     ],
   },
 };

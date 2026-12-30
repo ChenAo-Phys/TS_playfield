@@ -8,7 +8,7 @@ src/
   engine/      DeepStruggle's WASM engine wrapper (ported, MIT): wasm_engine.ts, layout.ts, types.ts
   game/        Pure game logic, no DOM. contract.ts (THE interface), controller, redaction, rules helpers,
                log generation (ported DS describe/log), persistence. Runs under Node for tests.
-  ai/          AiPlayer: Web Worker with its own engine + onnxruntime-web session + DS rollout/belief search.
+  ai/          AiPlayer: Web Worker with its own engine + onnxruntime-web session + DS rollout search.
   i18n/        i18next (DS's module + catalogs, MIT) + our `ui` namespace; browser-language detection;
                React hook. Card/country names come from here.
   data/        Static data: countries/map layout, card metadata, card text (from game_resources/card_text.json).
@@ -19,14 +19,14 @@ public/
   models/      the pinned ONNX model (self-hosted; sha256-checked)
 docs/notes/    Research notes on DeepStruggle (engine-api, ai-pipeline, rules-compliance, ui-flow,
                map-i18n-assets, build-deploy, critique). critique.md corrects the others; read it.
-vendor/DeepStruggle  Pinned at 5b95e91 (read-only; never edit).
+vendor/DeepStruggle  Pinned at ea99e1f, the E9 engine (read-only; never edit).
 ```
 
 ## Decisions (2026-11-22)
 
 | Topic | Decision | Source |
 |---|---|---|
-| AI | Leaderboard #1: network `E8.1-A8-R132-S45@11160M+(S45,46,47)@11520..11600M`, search `rollout:4:64:4:z2:earlier:own:keyed:aligned:box4:belief2048:race16`. One constant in `src/ai/config.ts`; the HF-default search (same string without `:belief2048`) is the fallback if devices prove too slow. | CLAUDE.md "single highest-rated"; ai-pipeline §1 |
+| AI | Leaderboard #1 (E9 epoch): network `E9-A53-R219-S45@32000M+(S45,46,47)@32400..32800M`, search `rollout:4:64:4:z2:earlier:own:keyedev:aligned:box4:race16` (no belief). One constant in `src/ai/config.ts`. Switched from the E8.1 B6 soup on 2026-12-29 (owner's choice); the network reads obs_features 112652, which needs the E9 engine. | CLAUDE.md "single highest-rated"; ai-pipeline §1 (E8-era research) |
 | Seats | After every `newGame` / `loadSaveJson`: AI seat = model `obs_features` (12), human seat = `engine.currentRules` (1544). | engine-api §6, critique §1.2 |
 | Human actions | Every action is `engine.decodeFlat(idx)` of a legal `mask(false)` index, sent unchanged, forcedDie 0. Never hand-build MicroActions. | critique §3.3 |
 | Forced moves | Single-legal decisions and forced event targets (critique §3.1) are auto-played for both sides (UI animates them). They are NOT fed to the belief tracker. | critique §3.1 |
@@ -37,7 +37,7 @@ vendor/DeepStruggle  Pinned at 5b95e91 (read-only; never edit).
 | Persistence | localStorage `ts-playfield.game.v1` = "TSP2:" + base64url(XOR keystream over CRC-32 + UTF-8 JSON `{v:2, fingerprint, modelSha256, search, seed, humanSide, steps:[[t,p,s,f],...], autoFlags, …}`); resume = newGame(seed) → seat → replay. A v1 plain-JSON save is read and migrated; a tampered or corrupted save is reported as `incompatibleSave` (`reason: "unreadable"`) and discarded; obfuscation only (About says so). Details: `docs/handoff/logic.md` "Save format v2". | critique §3.7, QA round 2 (OD-1) |
 | Language | `?lang=` → localStorage → `navigator.languages` (zh* → zh) → en. Switchable any time. Chinese terms follow our card images: DEFCON, 调整, 战争早期/中期/晚期. Our `card_text.json` titles win over DS's. | CLAUDE.md, map-i18n §3 |
 | Rulebook | Never published; link https://www.gmtgames.com/living_rules/TS_Rules_Deluxe.pdf | CLAUDE.md |
-| Model hosting | Self-host the pinned ONNX in `public/models/` (sha256 `70b117b5…f09e`), HF as a fallback URL. | build-deploy §4 |
+| Model hosting | Self-host the pinned ONNX in `public/models/` (sha256 `181c90ae…4518`, 26.1 MB), HF as a fallback URL. | build-deploy §4 |
 
 ## UI phase (from 2026-11-22)
 

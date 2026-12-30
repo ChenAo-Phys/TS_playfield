@@ -31,7 +31,7 @@ import type { BeliefDelta, Decision, DecisionSource } from "./core";
 import { supportsWasmSimd, wasmUnsupportedError, withStage } from "./errors";
 import type { FromWorker, ToWorker } from "./protocol";
 
-export { AI_CONFIG, MIN_DELAY_MS, MODEL_HF_URL, MODEL_SHA256, MODEL_URL, SEARCH, SEARCH_NO_BELIEF, SENSITIVE_RESOLVING_CARDS } from "./config";
+export { AI_CONFIG, MIN_DELAY_MS, MODEL_HF_URL, MODEL_SHA256, MODEL_URL, SEARCH, SENSITIVE_RESOLVING_CARDS } from "./config";
 export type { Decision, DecisionSource } from "./core";
 export { WASM_SIMD_UNSUPPORTED, isWasmUnsupportedMessage, stageOf, supportsWasmSimd } from "./errors";
 export type { AiLoadStage } from "./errors";

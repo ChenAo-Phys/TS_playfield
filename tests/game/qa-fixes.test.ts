@@ -8,12 +8,12 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { AiMove, AiPlayer, Prompt, Side, ViewModel } from "../../src/game/contract";
-import { type ControllerViewModel, TsGameController, ussrHeadlineCancelled } from "../../src/game/controller";
+import { type ControllerViewModel, TsGameController, bookEuropeControl, headlineSlots, ussrHeadlineCancelled } from "../../src/game/controller";
 import { MemoryStorage, readSave, SAVE_KEY, writeSave, type SavedGame } from "../../src/game/persistence";
 import { computeCoupOdds, coupRollModifier } from "../../src/game/previews";
 import { SCORING_CARDS, isScoringCard, padsForcedAiDecision, playsLeft, trappedIn } from "../../src/game/rules";
 import { message, renderEnglish, type Message } from "../../src/i18n";
-import type { GameState } from "../../src/engine/types";
+import type { EventTrackState, GameState } from "../../src/engine/types";
 import type { WasmEngine } from "../../src/engine/wasm_engine";
 import { drive, loadEngine, makeController, mulberry32, StubAi, tick } from "./helpers";
 
@@ -330,6 +330,28 @@ describe("Defectors' headline cancellation (Q-003)", () => {
     expect(ussrHeadlineCancelled(s(3, 5, 0), 5, 24)).toBe(true); // second slot cleared by Defectors' Event
     expect(ussrHeadlineCancelled(s(3, 5, 24), 5, 24)).toBe(false); // resolved
     expect(ussrHeadlineCancelled(s(3, 24, 5), 5, 24)).toBe(false); // USSR first, resolved before Defectors fired
+  });
+
+  it("reads the slots from the step's earlier state once the E9 engine has cleared them (audit E-7)", () => {
+    const s = (stage: number, first: number, second: number) => ({ headline_stage: stage, headline_first_card: first, headline_second_card: second }) as GameState;
+    expect(ussrHeadlineCancelled(s(3, 0, 0), 5, 24, s(1, 5, 0))).toBe(true); // cleared at the end; cancelled before it
+    expect(ussrHeadlineCancelled(s(3, 0, 0), 5, 24, s(1, 5, 24))).toBe(false);
+    expect(ussrHeadlineCancelled(s(3, 0, 0), 5, 24, s(2, 24, 5))).toBe(false);
+    // The game ended in the first headline of the revealing step: no pair anywhere, read from the owners.
+    const over = { ...s(3, 0, 0), headline_first_owner: "USSR", headline_us_card: 78, headline_ussr_card: 34,
+                   card_locations: { "78": "HEADLINE_COMMITTED", "34": "DISCARD_PILE" } } as unknown as GameState;
+    expect(headlineSlots(over, s(0, 0, 0))).toEqual({ first: 34, second: 78, stage: 1 });
+    expect(ussrHeadlineCancelled(over, 78, 34, s(0, 0, 0))).toBe(false);
+  });
+});
+
+describe("Europe Control in the E9 Event record", () => {
+  it("is booked as the VP track's move, not the record's fixed 100", () => {
+    const st = (vp: number, flags: string[] = []) => ({ victory_points: vp, flags }) as unknown as GameState;
+    const track = (card: number, vp: number) => ({ card_id: card, card_name: "", vp_delta: vp, defcon_delta: 0 }) as EventTrackState;
+    expect(bookEuropeControl([track(2, -100)], st(-9), st(-20, ["EUROPE_CONTROL_WIN"]))).toEqual([track(2, -11)]);
+    expect(bookEuropeControl([track(5, 2), track(2, 100)], st(10), st(20, ["EUROPE_CONTROL_WIN"]))).toEqual([track(5, 2), track(2, 8)]);
+    expect(bookEuropeControl([track(2, 3)], st(0), st(3))).toEqual([track(2, 3)]);
   });
 });
 

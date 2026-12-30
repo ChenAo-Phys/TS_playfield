@@ -1,4 +1,4 @@
-// Ported from DeepStruggle (https://github.com/mihaild/DeepStruggle, commit 5b95e91), MIT License,
+// Ported from DeepStruggle (https://github.com/mihaild/DeepStruggle, commit ea99e1f), MIT License,
 // Copyright (c) 2026 Mikhail Dektyarev. See THIRD_PARTY_LICENSES.md.
 /**
  * The engine, in the page: a typed wrapper around the WebAssembly build of engine/ + bindings/
@@ -331,7 +331,8 @@ export class WasmEngine {
   /** Start a batch: a horizon in action-round boundaries, the model's obs_features bits, a seed, and
    *  where the playouts stop (0 after the boundaries, 1 at the turn's end, 2 the later of the two, 3 the earlier, 4 the turn-end park before
    *  the deal, 5 the earlier of the boundaries and that park); `keyed` ties every draw to its situation
-   *  (bindings/keyed_chance.hpp): 1 the leaderboard's chance=keyed, 2 its chance=keyed2, 0 off; `aligned` counts every candidate's
+   *  (bindings/keyed_chance.hpp): 1 the leaderboard's chance=keyed, 2 its chance=keyed2, 3 its chance=keyedsym, 4 its
+   *  chance=keyedev, 0 off; `aligned` counts every candidate's
    *  horizon from the end of the mover's own action round, the headline one boundary
    *  (rollout::Config::aligned); `box4` keeps the opponent's headline revealed by Space Race box 4 in
    *  every world (rollout::Config::box4). */

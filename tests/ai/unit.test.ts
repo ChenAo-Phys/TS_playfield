@@ -2,7 +2,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { BeliefSync, createAiPlayer } from "../../src/ai";
-import { MODEL_FILE, MODEL_HF_URL, MODEL_SHA256, SEARCH, SEARCH_NO_BELIEF, hfFileUrl } from "../../src/ai/config";
+import { MODEL_FILE, MODEL_HF_URL, MODEL_SHA256, SEARCH, hfFileUrl } from "../../src/ai/config";
 import { WASM_SIMD_UNSUPPORTED, isWasmUnsupportedMessage, stageOf, supportsWasmSimd, wasmUnsupportedError, withStage } from "../../src/ai/errors";
 import { fetchModelBytes, type FetchProgress } from "../../src/ai/model_fetch";
 import { onnxMetadata } from "../../src/ai/onnx_meta";
@@ -32,19 +32,16 @@ describe("sha256", () => {
 });
 
 describe("config", () => {
-  it("pins the leaderboard #1 search and documents the no-belief fallback", () => {
+  it("pins the leaderboard #1 search (the keyedev rollout root, no belief)", () => {
     const top = parseSearchParam(SEARCH);
-    expect(top).toMatchObject({ k: 4, worlds: 64, horizon: 4, rule: "z2", stop: "earlier", leaf: "own", keyed: true,
-                                aligned: true, box4: true, belief: 2048, race: 16 });
+    expect(top).toMatchObject({ k: 4, worlds: 64, horizon: 4, rule: "z2", stop: "earlier", leaf: "own", keyed: false,
+                                keyed2: false, keyedsym: false, keyedev: true, aligned: true, box4: true, belief: 0, race: 16 });
     expect(rolloutParam(top!)).toBe(SEARCH);
-    const hf = parseSearchParam(SEARCH_NO_BELIEF);
-    expect(hf).toMatchObject({ ...top, belief: 0 });
-    expect(rolloutParam(hf!)).toBe(SEARCH_NO_BELIEF);
   });
 
   it("encodes the Hugging Face URL at the pinned commit", () => {
-    expect(MODEL_HF_URL).toBe("https://huggingface.co/mihaild/deepstruggle/resolve/78708c9d002f0a8b3a089ec4620b95b650ef7d63/"
-      + "_models/E8.1-A8-R132-S45%4011160M%2B(S45%2C46%2C47)%4011520..11600M.onnx");
+    expect(MODEL_HF_URL).toBe("https://huggingface.co/mihaild/deepstruggle/resolve/47f1d1ef1d8b1bb7ad085ed295d559352ccf4686/"
+      + "_models/E9-A53-R219-S45%4032000M%2B(S45%2C46%2C47)%4032400..32800M.onnx");
     expect(hfFileUrl("a/b", "main", "x y/z")).toBe("https://huggingface.co/a/b/resolve/main/x%20y/z");
     expect(MODEL_FILE).toMatch(/^[A-Za-z0-9._-]+$/);
   });
@@ -52,12 +49,12 @@ describe("config", () => {
   it("the model's metadata is what the search expects", () => {
     const meta = onnxMetadata(readModelBytes());
     expect(meta["ts.format"]).toBe("ts-onnx-v1");
-    expect(meta["ts.obs_features"]).toBe("12");
+    expect(meta["ts.obs_features"]).toBe("112652");
     expect(meta["ts.obs_size"]).toBe("3824");
     expect(meta["ts.action_size"]).toBe("220");
     expect(meta["ts.merged_influence"]).toBe("false");
     expect(meta["ts.macro_influence"]).toBe("false");
-    expect(meta["ts.label"]).toBe("E8.1-A8-R132-S45@11160M+(S45,46,47)@11520..11600M");
+    expect(meta["ts.label"]).toBe("E9-A53-R219-S45@32000M+(S45,46,47)@32400..32800M");
   });
 });
 

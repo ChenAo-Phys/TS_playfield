@@ -38,7 +38,7 @@ import {
 import { redactState } from "./view";
 
 /** The AI's obs_features when its AiInfo is not known yet (the pinned model's, critique.md C8). */
-export const DEFAULT_AI_OBS_FEATURES = 12;
+export const DEFAULT_AI_OBS_FEATURES = 112652;
 
 /**
  * The view model this controller emits (= ViewModel; these optional contract fields were added in the QA rounds):
@@ -81,7 +81,7 @@ export interface ControllerDeps {
   random?: () => number;
   /** Every AI decision takes at least this long (AiConfig.minDelayMs). Default 800. */
   minAiDelayMs?: number;
-  /** The AI seat's obs_features until AiInfo arrives. Default 12. */
+  /** The AI seat's obs_features until AiInfo arrives. Default 112652 (the pinned model's). */
   aiObsFeatures?: number;
   /** Compute the previews attached to prompt options (warnings, cost, endsPlay, effect). Default true. */
   previews?: boolean;
@@ -136,6 +136,8 @@ interface StepData {
   /** The step began the turn's end and paused it at the Eagle / Bear Has Landed discard (after the mil-ops penalty). */
   eagleOpens: boolean;
   reveal: HeadlineReveal | null;
+  /** The board between the two headlines when the step crossed it (unredacted; E.firstHeadline), else null. */
+  mid: GameState | null;
   /** A card the step chose out of the discard pile into a hand (SALT): not a draw. */
   taken: number[];
 }
@@ -159,10 +161,50 @@ const DEFECTORS = 103;
  * card wherever it stands), or Defectors' Event fired before the USSR card, the second, resolved -- the engine then
  * clears the second slot (early_war.cpp trigger_defectors). The card goes to the discard pile without its Event.
  */
-export function ussrHeadlineCancelled(d: GameState, us: number, ussr: number): boolean {
+export function ussrHeadlineCancelled(d: GameState, us: number, ussr: number, prev: GameState = d): boolean {
   if (!ussr || (d.headline_stage ?? 0) < 1) return false;
   if (us === DEFECTORS) return true;
-  return d.headline_first_card !== ussr && (d.headline_second_card ?? 0) === 0;
+  const { first, second } = headlineSlots(d, prev);
+  return first !== ussr && second === 0;
+}
+
+/**
+ * The headline pair's resolution order as `d` holds it: the card resolving first and the one second (0 for a second
+ * card Defectors cancelled). The E9 engine clears both slots once the two headlines have resolved (audit E-7,
+ * state_machine.cpp advance_headline_step), so for such a `d` they are read from `prev`, a state of the same step
+ * still in the headline (the board between the headlines, or the step's start).
+ */
+export function headlineSlots(d: GameState, prev: GameState): { first: number; second: number; stage: number } {
+  const stage = d.headline_stage ?? 0;
+  if (stage < 3 || d.headline_first_card) return { first: d.headline_first_card ?? 0, second: d.headline_second_card ?? 0, stage };
+  if (prev.headline_first_card) return { first: prev.headline_first_card, second: prev.headline_second_card ?? 0, stage };
+  // Neither holds the pair: the game ended in the first headline of the step that revealed it (the engine skips the
+  // pause between headlines at a game's end). The first card is its owner's; the second never resolved while it
+  // still lies committed, and a USSR card Defectors cancelled is gone from its slot (trigger_defectors).
+  const owner = d.headline_first_owner;
+  if (owner !== "US" && owner !== "USSR") return { first: 0, second: 0, stage };
+  const first = owner === "US" ? d.headline_us_card : d.headline_ussr_card;
+  const second = owner === "US" ? d.headline_ussr_card : d.headline_us_card;
+  const pending = !!second && d.card_locations?.[String(second)] === "HEADLINE_COMMITTED";
+  return { first, second, stage: pending ? 1 : stage };
+}
+
+/** What the E9 engine's Event record books for a win by Europe Control (effect_bits::EUROPE_CONTROL_VP). */
+const EUROPE_CONTROL_VP = 100;
+
+/**
+ * The step's Event records with a win by Europe Control booked as the VP track's real move (to +/-20), as engines
+ * before E9 booked it: E9 books a fixed +/-100 there, an amount that only says "won by Europe Control". The log, the
+ * scoring stamp and the VP source read the track's move.
+ */
+export function bookEuropeControl(tracks: EventTrackState[], before: GameState, settled: GameState): EventTrackState[] {
+  const won = (settled.flags ?? []).includes("EUROPE_CONTROL_WIN") && !(before.flags ?? []).includes("EUROPE_CONTROL_WIN");
+  const at = won ? tracks.findIndex(t => Math.abs(t.vp_delta) === EUROPE_CONTROL_VP) : -1;
+  if (at < 0) return tracks;
+  const others = tracks.reduce((sum, t, i) => sum + (i === at ? 0 : t.vp_delta), 0);
+  const out = tracks.slice();
+  out[at] = { ...tracks[at], vp_delta: settled.victory_points - before.victory_points - others };
+  return out;
 }
 
 /** Log lines of an event's card choice that say where the card went (describe.ts eventCardChoice), and the Eagle /
@@ -903,8 +945,8 @@ export class TsGameController implements GameController {
     const why = E.step(action, 0);
     if (why) throw new Error(`the engine refused ${JSON.stringify(action)}: ${why}`);
     const rolls = E.clickRolls();
-    const tracks = E.clickEventTracks();
     const rawSettled = E.settledDisplay();
+    const tracks = bookEuropeControl(E.clickEventTracks(), rawBefore, rawSettled);
     const rawAfter = E.display();
     const c = rawBefore.decision_context;
     const DT = L.decision_types;
@@ -934,6 +976,7 @@ export class TsGameController implements GameController {
       pubBefore: redactState(rawBefore, human), pubSettled: redactState(rawSettled, human),
       pubAfter: crossed ? redactState(rawAfter, human) : null,
       reveal: this.headlineReveal(rawBefore, rawSettled, action, actor),
+      mid: fh?.state ?? null,
       taken: c.resolving_card !== 0 && action.decision_type === DT.SELECT_CARD && action.primary_id > 0 ? [action.primary_id] : [],
     };
     if (step.reveal) this.headlinePair = { turn: rawBefore.turn, us: step.reveal.us, ussr: step.reveal.ussr };
@@ -1002,8 +1045,10 @@ export class TsGameController implements GameController {
     if (!theirs) return null;
     const us = actor === "US" ? action.primary_id : theirs;
     const ussr = actor === "USSR" ? action.primary_id : theirs;
-    const firstCard = rawSettled.headline_first_card ?? 0;
-    const first: Side = firstCard === ussr ? "USSR" : "US";
+    // The side the engine resolves first (headline_first_owner): E9 clears the card slots once both headlines have
+    // resolved, which this same commit can do; the card id is the fallback for an engine without the field.
+    const owner = rawSettled.headline_first_owner;
+    const first: Side = owner === "USSR" || owner === "US" ? owner : rawSettled.headline_first_card === ussr ? "USSR" : "US";
     return { us, ussr, first };
   }
 
@@ -1011,9 +1056,9 @@ export class TsGameController implements GameController {
   private headlineStarts(b: GameState, a: GameState): GameEvent[] {
     const out: GameEvent[] = [];
     const s0 = b.headline_stage ?? 0;
-    const s1 = a.headline_stage ?? 0;
-    const first = a.headline_first_card ?? 0;
-    const second = a.headline_second_card ?? 0;
+    const slots = headlineSlots(a, b);
+    const { first, second } = slots;
+    const s1 = slots.stage;
     if (!first || s1 < s0) return out;
     const owner = (card: number): Side => (card === a.headline_us_card ? "US" : "USSR");
     // A USSR headline cancelled by Defectors goes to the discard pile unplayed: no card-played (the stage stamps it
@@ -1159,7 +1204,8 @@ export class TsGameController implements GameController {
     // before the card's own move to the discard pile, after the line that fired Defectors.
     const pair = this.headlinePair;
     if (pair && pair.turn === rawBefore.turn && rawBefore.current_phase_name === "HEADLINE"
-        && !ussrHeadlineCancelled(rawBefore, pair.us, pair.ussr) && ussrHeadlineCancelled(rawSettled, pair.us, pair.ussr)) {
+        && !ussrHeadlineCancelled(rawBefore, pair.us, pair.ussr)
+        && ussrHeadlineCancelled(rawSettled, pair.us, pair.ussr, step.mid ?? rawBefore)) {
       const names = (l: LogLine, card: number) => cardsIn(l.msg).includes(card);
       let at = deltas.findIndex(l => names(l, pair.ussr));
       if (at < 0) at = deltas.length;

@@ -68,7 +68,7 @@
     "ai-worker": "Starting the AI…",
     "percent": "{{percent}}%",
     "megabytes": "{{done}} / {{total}} MB",
-    "firstTime": "The first visit downloads about 10 MB (the AI model is {{mb}} MB of it); your browser keeps it for next time."
+    "firstTime": "The first visit downloads about 30 MB (the AI model is {{mb}} MB of it); your browser keeps it for next time."
   },
   "game": {
     "menu": "Menu",

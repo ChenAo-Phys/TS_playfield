@@ -1,4 +1,4 @@
-// Ported from DeepStruggle (https://github.com/mihaild/DeepStruggle, commit 5b95e91), MIT License,
+// Ported from DeepStruggle (https://github.com/mihaild/DeepStruggle, commit ea99e1f), MIT License,
 // Copyright (c) 2026 Mikhail Dektyarev. See THIRD_PARTY_LICENSES.md.
 /**
  * The rollout root: the network's top moves, each played out by the network in sampled worlds, then a
@@ -9,14 +9,19 @@
  * the Python searcher runs with torch. Ported from DS web/ui/src/analysis/rollout.ts without logic
  * changes; `policyArgmax` is this site's addition (the fallback DS's analysis view applies).
  *
- * The spec is the leaderboard's: `rollout:k:worlds:horizon:rule[:stop][:leaf][:keyed|keyed2][:aligned][:box4][:belief[N]][:race<n>]`.
- * `keyed` ties every draw to its situation (the leaderboard's chance=keyed); `belief` deals the worlds
+ * The spec is the leaderboard's: `rollout:k:worlds:horizon:rule[:stop][:leaf][:keyed|keyed2|keyedsym|keyedev][:aligned][:box4][:belief[N]][:race<n>]`.
+ * `keyed` ties every draw to its situation (the leaderboard's chance=keyed; `keyedev` keys each chance event by
+ * itself, the same fields for both sides); `belief` deals the worlds
  * from the policy-likelihood belief over the opponent's hand (bindings/belief.hpp, N hands, 2,048 by
  * default -- the leaderboard's belief=N); `race<n>` plays every candidate on the first n worlds, then the
  * rest only for the network's move and the challengers whose paired lead over it is not below 0
  * (rollout::RolloutBatch::race). The playouts are honest -- the candidates come from the real position,
  * the values from sampled worlds -- so the search never reads the other side's hand; the belief reads
  * only the moves both players saw.
+ *
+ * A per-side network (ModelMeta.sideSplit, A39 / A40 / A53): each row is observed from its decider's side, so every
+ * playout ply is that side's own network, and leaf=mover / own read every leaf with the root mover's own critic;
+ * leaf=decider, which would read the opponent's critic, is refused (DS owner, 2026-11-26).
  */
 import type { WasmEngine } from "../engine/wasm_engine";
 import type { Model } from "./model";
@@ -116,13 +121,26 @@ export async function rolloutRoot(engine: WasmEngine, model: Model, spec: Rollou
     throw new Error(`the rollout root plays in the E4 action view; this model decides in the `
       + `${model.meta.mergedInfluence ? "merged (E4.1)" : "macro (until-control)"} view`);
   }
+  if (model.meta.sideSplit && spec.leaf === "decider") {
+    // ai/search/rollout_root.py's check_leaf_side: a leaf the opponent decides would be read by the opponent's critic.
+    throw new Error(`leaf=decider reads a leaf the opponent decides with the opponent's critic; this model has one `
+      + `critic per side, never compared across sides -- use leaf=own (or mover)`);
+  }
   if (engine.isTerminal()) return null;
   const decider = engine.decisionPlayer();
   if (decider === 0) return null;
   const t0 = performance.now();
   const act = engine.actionSize;
+  // The batch seats both sides of every root it is given with the model's rule bits (RolloutBatch::add), so a
+  // candidate must be legal under those rules; it must also be legal for whoever really decides here. The root's
+  // mask is the moves legal under both (DS audit S-9.1). This engine holds a restored copy of the position for this
+  // search alone (core.ts restores and re-seats it for every request), so seating it changes nothing the page shows.
+  const own = engine.mask(false);
+  engine.seat(1, model.obsFeatures);
+  engine.seat(-1, model.obsFeatures);
+  const seated = engine.mask(false);
+  const mask = own.map((m, i) => (m && seated[i] ? 1 : 0));
   // The root: the network's logits at the real position, from the decider's side.
-  const mask = engine.mask(false);
   const root = await model.run(engine.observation(decider, model.obsFeatures), mask, 1);
   let rows = 1;
   const logits = root.logits.slice(0, act);
@@ -136,7 +154,7 @@ export async function rolloutRoot(engine: WasmEngine, model: Model, spec: Rollou
   if (stop < 0) throw new Error(`this engine has no rollout stop rule "${spec.stop}"`);
   if (leaf < 0) throw new Error(`this engine has no rollout leaf side "${spec.leaf}"`);
   engine.rolloutReset(spec.horizon, model.obsFeatures, seed, true, true, stop, leaf,
-                      spec.keyed2 ? 2 : spec.keyed ? 1 : 0, spec.aligned, spec.box4);
+                      spec.keyedev ? 4 : spec.keyedsym ? 3 : spec.keyed2 ? 2 : spec.keyed ? 1 : 0, spec.aligned, spec.box4);
   const width = engine.rolloutObsWidth();
   if (width !== model.meta.obsSize) {
     throw new Error(`the batch writes ${width} observation floats for this feature set; the model reads ${model.meta.obsSize}`);

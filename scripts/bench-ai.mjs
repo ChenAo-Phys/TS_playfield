@@ -9,7 +9,7 @@
  * The TypeScript sources are loaded through Vite's SSR module loader, so this runs the same code as
  * the site (minus the worker). Single-threaded onnxruntime, as in the browser.
  *
- * usage: node scripts/bench-ai.mjs [--search top|nobelief|policy|<search string>] [--seed N]
+ * usage: node scripts/bench-ai.mjs [--search top|policy|<search string>] [--seed N]
  *                                  [--max-decisions N] [--json out.json] [--quiet]
  */
 import { readFileSync, writeFileSync } from "node:fs";
@@ -39,7 +39,7 @@ try {
   const { WasmEngine } = await server.ssrLoadModule("/src/engine/wasm_engine.ts");
 
   const searchArg = opt("search", "top");
-  const search = searchArg === "top" ? cfg.SEARCH : searchArg === "nobelief" ? cfg.SEARCH_NO_BELIEF : searchArg;
+  const search = searchArg === "top" ? cfg.SEARCH : searchArg;
   const publicUrl = pathToFileURL(path.join(root, "public") + "/").href;
   const modelBytes = new Uint8Array(readFileSync(path.join(root, "public", "models", cfg.MODEL_FILE)));
   const config = { modelUrl: "unused", modelSha256: cfg.MODEL_SHA256, search, minDelayMs: 0 };

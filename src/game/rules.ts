@@ -231,6 +231,8 @@ const ENGINE_REASONS: Record<string, EndingReason> = {
   "final scoring": "final-scoring",
   "DEFCON 1 (own decision)": "defcon",
   "DEFCON 1 (opponent decision)": "defcon",
+  "DEFCON 1 (headline)": "defcon",
+  "held scoring card": "held-scoring",
 };
 
 function winnerOf(vp: number): Side | "DRAW" {

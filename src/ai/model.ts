@@ -1,4 +1,4 @@
-// Ported from DeepStruggle (https://github.com/mihaild/DeepStruggle, commit 5b95e91), MIT License,
+// Ported from DeepStruggle (https://github.com/mihaild/DeepStruggle, commit ea99e1f), MIT License,
 // Copyright (c) 2026 Mikhail Dektyarev. See THIRD_PARTY_LICENSES.md.
 /**
  * The policy/value network: an ONNX export of a DeepStruggle checkpoint (tools/export_onnx.py) run by
@@ -32,6 +32,9 @@ export interface ModelMeta {
   macroInfluence: boolean;
   obsSize: number;
   actionSize: number;
+  /** A per-side network (ts.side_split "nets" / "heads"): each side's rows read by that side's copy, whose critics
+   *  are never compared across sides (DS owner, 2026-11-26). False for exports made before the key existed. */
+  sideSplit: boolean;
   engineFingerprint: string;
   checkpoint: string;
   raw: Record<string, string>;
@@ -75,6 +78,7 @@ export class Model {
       macroInfluence: raw["ts.macro_influence"] === "true",
       obsSize: Number(raw["ts.obs_size"]),
       actionSize: Number(raw["ts.action_size"]),
+      sideSplit: raw["ts.side_split"] === "nets" || raw["ts.side_split"] === "heads",
       engineFingerprint: raw["ts.engine_fingerprint"] || "",
       checkpoint: raw["ts.checkpoint"] || "",
       raw,

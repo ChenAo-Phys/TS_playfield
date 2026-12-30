@@ -6,7 +6,7 @@
  *   /TS_playfield/tests/ai/browser/index.html?n=20&seed=7&search=top|nobelief&cancel=1
  */
 import { createAiPlayer, isAbortError } from "../../../src/ai";
-import { AI_CONFIG, SEARCH, SEARCH_NO_BELIEF } from "../../../src/ai/config";
+import { AI_CONFIG, SEARCH } from "../../../src/ai/config";
 import { WasmEngine } from "../../../src/engine/wasm_engine";
 import type { AiMove, LoadProgress } from "../../../src/game/contract";
 
@@ -35,7 +35,7 @@ interface Bench {
 const params = new URLSearchParams(location.search);
 const n = Number(params.get("n") ?? "20");
 const seed = Number(params.get("seed") ?? "7");
-const search = params.get("search") === "nobelief" ? SEARCH_NO_BELIEF : SEARCH;
+const search = params.get("search") || SEARCH;
 const doCancel = params.get("cancel") !== "0";
 /** "inline": the AI on the page's own thread (CPU throttling surely applies there). */
 const mode = params.get("mode") === "inline" ? "inline" : "auto";

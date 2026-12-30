@@ -11,8 +11,8 @@ Background and history: `docs/notes/build-deploy.md` ("As decided (2026-11-23)" 
 | Repository | `github.com/ChenAo-Phys/TS_playfield`, public, branch `main` |
 | Hosting | GitHub Pages, Source = **GitHub Actions** (`.github/workflows/pages.yml`) |
 | CI | on push to `main` or a manual dispatch: `npm ci` → `npx tsc --noEmit -p .` → `npx vitest run --maxWorkers=2` → `npx vite build` → upload `dist/` → deploy. No browser, no Emscripten, no submodule checkout. |
-| Built assets (committed) | `public/engine/` (427 KB), `public/cards/` (6.2 MB, 220 WebP), `public/models/` (5.8 MB) |
-| Submodule | `vendor/DeepStruggle` → `https://github.com/mihaild/DeepStruggle.git` at `5b95e91b3e51494aa48958483e21fdf5996831ec`, shallow, not recursive. Only needed to rebuild the engine. |
+| Built assets (committed) | `public/engine/` (0.5 MB), `public/cards/` (6.2 MB, 220 WebP), `public/models/` (26.1 MB) |
+| Submodule | `vendor/DeepStruggle` → `https://github.com/mihaild/DeepStruggle.git` at `ea99e1fbe8621d27bedebf3ab4a7ec58726e51dd` (the E9 engine; `5b95e91` until 2026-12-29), shallow, not recursive. Only needed to rebuild the engine. |
 | Never in git | `game_resources/TS_Rules_Deluxe.pdf`, `game_resources/TS_map.jpg` (GMT material), `game_resources/{English,Chinese}_card_gallery/`, the screenshot sets (`docs/design/shots/*` except `final-*.png`, `docs/qa/shots/`), `node_modules/`, `dist/`, `build/` (see `.gitignore`) |
 
 Expected size of the first commit: about 830 files and 23.8 MB (decimal MB; other work in progress moves this a little). The only file over 1 MB is the model
@@ -131,9 +131,9 @@ gh run watch "$(gh run list --workflow pages.yml --limit 1 --json databaseId --j
 SITE=https://chenao-phys.github.io/TS_playfield/
 curl -sI "$SITE" | head -1                                   # HTTP/2 200
 curl -s "$SITE" | grep -o '<title>[^<]*'                     # <title>Twilight Struggle Playfield
-for p in engine/ts_engine.mjs engine/ts_engine.wasm engine/engine.json models/ds-e8.1-b6soup-70b117b5.onnx \
+for p in engine/ts_engine.mjs engine/ts_engine.wasm engine/engine.json models/ds-e9-a53-r219-soup-181c90ae.onnx \
          cards/en/001.webp cards/zh/110.webp fonts/OFL.txt THIRD_PARTY_LICENSES.txt; do
-  curl -s -o /dev/null -w "%{http_code} %{size_download} $p\n" "$SITE$p"    # 200 each; wasm 409346, model 5797418
+  curl -s -o /dev/null -w "%{http_code} %{size_download} $p\n" "$SITE$p"    # 200 each; wasm 496946, model 26050941
 done
 curl -s -o /dev/null -w "%{http_code} rulebook\n" "${SITE}game_resources/TS_Rules_Deluxe.pdf"   # 404
 
@@ -206,8 +206,8 @@ git commit -m "Engine: DeepStruggle <short sha>"
 ```
 
 Before you bump, read `docs/notes/build-deploy.md` §5 (the fingerprint and the model) and check what changed
-upstream. Our ported code and data copies are pinned to `5b95e91` too (`src/engine/`, `src/data/ds/*.json`, the
-MIT headers, `THIRD_PARTY_LICENSES.md`). CLAUDE.md: do not move the engine's rules away from what the model was
+upstream. Our ported code and data copies follow the pin (`src/engine/`, `src/ai/`, `src/data/ds/*.json`); each ported
+file's MIT header names the DeepStruggle commit it was last synced from. CLAUDE.md: do not move the engine's rules away from what the model was
 trained on. To check that the committed engine is a faithful build of the pinned sources, run
 `bash scripts/build-engine.sh --check`, which writes nothing.
 

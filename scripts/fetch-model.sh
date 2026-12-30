@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
 # Download the pinned DeepStruggle network (MIT) from Hugging Face into public/models/ and verify it.
 #
-#   network   E8.1-A8-R132-S45@11160M+(S45,46,47)@11520..11600M  ("B6 soup", leaderboard #1 weights)
-#   repo      mihaild/deepstruggle @ 78708c9d002f0a8b3a089ec4620b95b650ef7d63 (pinned commit, not `main`)
-#   sha256    70b117b5290c3d7671cbb3645719e1b3cbd91ced173eac747b7967f1330ff09e (5,797,418 bytes)
+#   network   E9-A53-R219-S45@32000M+(S45,46,47)@32400..32800M  (the wide A53 seed soup, E9 leaderboard #1 weights)
+#   repo      mihaild/deepstruggle @ 47f1d1ef1d8b1bb7ad085ed295d559352ccf4686 (pinned commit, not `main`)
+#   sha256    181c90ae611134f07702f2e1135983dadd934fbb4942b190b3201b6d00734518 (26,050,941 bytes)
 #
 # The served file name is URL-safe (no @ + , ( )) and must match MODEL_FILE in src/ai/config.ts.
 # Idempotent: an existing file with the right hash is kept. Usage: bash scripts/fetch-model.sh
 set -euo pipefail
 
 REPO="mihaild/deepstruggle"
-REVISION="78708c9d002f0a8b3a089ec4620b95b650ef7d63"
-# _models/E8.1-A8-R132-S45@11160M+(S45,46,47)@11520..11600M.onnx, each path segment URL-encoded
-ENCODED_PATH="_models/E8.1-A8-R132-S45%4011160M%2B(S45%2C46%2C47)%4011520..11600M.onnx"
-SHA256="70b117b5290c3d7671cbb3645719e1b3cbd91ced173eac747b7967f1330ff09e"
-OUT_NAME="ds-e8.1-b6soup-70b117b5.onnx"
+REVISION="47f1d1ef1d8b1bb7ad085ed295d559352ccf4686"
+# _models/E9-A53-R219-S45@32000M+(S45,46,47)@32400..32800M.onnx, each path segment URL-encoded
+ENCODED_PATH="_models/E9-A53-R219-S45%4032000M%2B(S45%2C46%2C47)%4032400..32800M.onnx"
+SHA256="181c90ae611134f07702f2e1135983dadd934fbb4942b190b3201b6d00734518"
+OUT_NAME="ds-e9-a53-r219-soup-181c90ae.onnx"
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT_DIR="$ROOT/public/models"
