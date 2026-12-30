@@ -337,14 +337,20 @@ describe("placement beside a box", () => {
   const bounds = { x: 0, y: 0, w: 1000, h: 700 };
   const size = { w: 220, h: 70 };
 
-  it("goes right of the box, else left, else below, never over the box or the dock", () => {
-    const box = { x: 100, y: 300, w: 56, h: 36 };
+  it("goes under the box (centred), else above, else beside, never over the box or the dock", () => {
+    const box = { x: 300, y: 300, w: 56, h: 36 };
     const p = placeBeside(box, size, bounds);
-    expect(p.x).toBe(box.x + box.w + 18);
+    expect(p).toEqual({ x: box.x + box.w / 2 - size.w / 2, y: box.y + box.h + 12 });
+    // Near the right edge: still under it, right-aligned with it.
     const nearRight = { x: 900, y: 300, w: 56, h: 36 };
     const q = placeBeside(nearRight, size, bounds);
-    expect(q.x + size.w).toBeLessThanOrEqual(nearRight.x);
-    const dock = { x: 170, y: 220, w: 250, h: 110 };
+    expect(q).toEqual({ x: nearRight.x + nearRight.w - size.w, y: nearRight.y + nearRight.h + 12 });
+    // Near the bottom edge: above it.
+    const low = { x: 300, y: 640, w: 56, h: 36 };
+    const l = placeBeside(low, size, bounds);
+    expect(l.y + size.h).toBeLessThanOrEqual(low.y - 12);
+    // The dock under the box: another spot, clear of both.
+    const dock = { x: 200, y: 330, w: 250, h: 110 };
     const r = placeBeside(box, size, bounds, [dock]);
     expect(overlaps({ ...r, ...size }, dock, 4)).toBe(false);
     expect(overlaps({ ...r, ...size }, box)).toBe(false);

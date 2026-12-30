@@ -1,7 +1,8 @@
 /**
  * The dice tray (ui-spec §9.4 `roll`, final.css `.dice-tray`): a felt tray beside the target box (never
- * over it, never under the reveal dock) — the country for coups, realignments and wars, the space
- * track for the Space Race, the table centre otherwise. A reticle locks on, the die tumbles and lands
+ * over it, never under the reveal dock) — under the country for coups, realignments and wars (above it
+ * when there is no room under it), under the space track for the Space Race, the table centre otherwise.
+ * A country's tray follows the box while the map camera moves (a reveal, a pan, a zoom). A reticle locks on, the die tumbles and lands
  * on the engine's roll, then the maths line and the result ("US −1 · USSR +3") type in. Two dice for
  * opposed rolls: US left, USSR right, modifiers under each. Reduced motion: the final face and the
  * maths at once, same hold. The tray stays until the frame commits.
@@ -46,6 +47,9 @@ function PlacedTray({ dice }: { dice: DiceState }) {
   const [lock, setLock] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const posRef = useRef(pos);
   posRef.current = pos;
+  /** The tray's landed size (measured before the first paint) and the country box it was last placed by. */
+  const sizeRef = useRef<{ w: number; h: number } | null>(null);
+  const placedBy = useRef<Box | null>(null);
 
   // Measured with its final content (the first render shows the landed tray, hidden), so the spot
   // fits the tray once the maths and the result are in.
@@ -58,17 +62,18 @@ function PlacedTray({ dice }: { dice: DiceState }) {
     tray.style.maxWidth = `${bounds.w}px`;
     setMaxW(bounds.w);
     const size = { w: tray.offsetWidth, h: tray.offsetHeight };
-    const local = (r: DOMRect) => ({ x: r.left - hr.left, y: r.top - hr.top, w: r.width, h: r.height });
+    sizeRef.current = size;
     const a = root.anchors.rect(dice.anchor);
-    // The whole reveal dock (card and caption), not only its card (R-006).
-    const dock = dockSlotIn(host)?.getBoundingClientRect();
-    const avoid = dock ? [local(dock)] : [];
+    const avoid = dockAvoid(host, hr);
     if (a && dice.anchor !== "stage") {
-      const anchor = local(a);
+      const anchor = localTo(hr, a);
       const inside = anchor.x + anchor.w > 0 && anchor.y + anchor.h > 0 && anchor.x < hr.width && anchor.y < hr.height;
       if (inside) {
         setPos(placeBeside(anchor, size, bounds, avoid));
-        if (dice.anchor.startsWith("country:")) setLock(anchor);
+        if (dice.anchor.startsWith("country:")) {
+          setLock(anchor);
+          placedBy.current = anchor;
+        }
         return;
       }
       // The space track sits in the console above the table: hang the tray from the table's top edge under it,
@@ -79,6 +84,30 @@ function PlacedTray({ dice }: { dice: DiceState }) {
       return;
     }
     setPos(clampInside({ x: (hr.width - size.w) / 2, y: hr.height * 0.42 - size.h / 2 }, size, bounds));
+  }, [dice.key]);
+
+  // The map camera moves without a React render (it writes the SVG's viewBox): while a country's tray is
+  // up, check the box every frame and place the tray (and the reticle) by it again when it has moved.
+  useEffect(() => {
+    if (!dice.anchor.startsWith("country:") || typeof requestAnimationFrame !== "function") return;
+    let raf = 0;
+    const tick = () => {
+      raf = requestAnimationFrame(tick);
+      const tray = el.current;
+      const host = tray?.offsetParent as HTMLElement | null;
+      const last = placedBy.current, size = sizeRef.current;
+      const a = root.anchors.rect(dice.anchor);
+      if (!tray || !host || !last || !size || !a) return;
+      const hr = host.getBoundingClientRect();
+      const anchor = localTo(hr, a);
+      if (Math.abs(anchor.x - last.x) < 0.5 && Math.abs(anchor.y - last.y) < 0.5 && Math.abs(anchor.w - last.w) < 0.5 && Math.abs(anchor.h - last.h) < 0.5) return;
+      placedBy.current = anchor;
+      const now = { w: Math.max(size.w, tray.offsetWidth), h: Math.max(size.h, tray.offsetHeight) };
+      setPos(placeBeside(anchor, now, boundsOf(hr), dockAvoid(host, hr)));
+      setLock(anchor);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
   }, [dice.key]);
 
   // Fonts, a language switch or a resized table: back inside the table (as little a move as possible).
@@ -124,6 +153,17 @@ function PlacedTray({ dice }: { dice: DiceState }) {
       </div>
     </>
   );
+}
+
+/** A client rect in the coordinates of the table (stage) whose client rect is `hr`. */
+function localTo(hr: DOMRect, r: DOMRect): Box {
+  return { x: r.left - hr.left, y: r.top - hr.top, w: r.width, h: r.height };
+}
+
+/** The boxes the tray keeps off: the whole reveal dock (card and caption), not only its card (R-006). */
+function dockAvoid(host: HTMLElement, hr: DOMRect): Box[] {
+  const dock = dockSlotIn(host)?.getBoundingClientRect();
+  return dock ? [localTo(hr, dock)] : [];
 }
 
 /** The box the tray may use inside the table (stage) whose client rect is `hr`, in stage coordinates. */

@@ -466,22 +466,22 @@ export function hangUnder(cx: number, size: { w: number; h: number }, bounds: Bo
 
 /**
  * A spot for a `size` box beside `anchor` inside `bounds` that covers neither the anchor nor any
- * `avoid` box: right of the anchor (nudged up), else left, below, above (centred, then edge-aligned).
+ * `avoid` box: under the anchor (centred, then edge-aligned), else above it, else right of it (nudged
+ * up), else left. Under and above keep `vgap` px of air, clear of the lock-on reticle around the anchor.
  * When nothing is free, the spot inside the bounds that covers the anchor least, then the avoided
  * boxes least. All boxes in the same coordinates.
  */
-export function placeBeside(anchor: Box, size: { w: number; h: number }, bounds: Box, avoid: readonly Box[] = [], gap = 18): { x: number; y: number } {
+export function placeBeside(anchor: Box, size: { w: number; h: number }, bounds: Box, avoid: readonly Box[] = [], gap = 18, vgap = 12): { x: number; y: number } {
   const clamp = (p: { x: number; y: number }) => clampInside(p, size, bounds);
   const cy = anchor.y + anchor.h / 2 - size.h / 2;
   const cx = anchor.x + anchor.w / 2 - size.w / 2;
   const right = anchor.x + anchor.w + gap, left = anchor.x - gap - size.w;
-  const below = anchor.y + anchor.h + gap / 2, above = anchor.y - gap / 2 - size.h;
+  const below = anchor.y + anchor.h + vgap, above = anchor.y - vgap - size.h;
   const tries = [
+    { x: cx, y: below }, { x: anchor.x, y: below }, { x: anchor.x + anchor.w - size.w, y: below },
+    { x: cx, y: above }, { x: anchor.x, y: above }, { x: anchor.x + anchor.w - size.w, y: above },
     { x: right, y: anchor.y - 6 }, { x: left, y: anchor.y - 6 },
-    { x: cx, y: below }, { x: cx, y: above },
     { x: right, y: cy }, { x: left, y: cy },
-    { x: anchor.x, y: below }, { x: anchor.x + anchor.w - size.w, y: below },
-    { x: anchor.x, y: above }, { x: anchor.x + anchor.w - size.w, y: above },
   ];
   let best = clamp(tries[0]!), bestCost = Infinity;
   for (const t of tries) {
